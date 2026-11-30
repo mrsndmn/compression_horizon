@@ -81,6 +81,11 @@ experiment_configs = default_experiments + [
         checkpoint=str(SOURCE_ROOT / "qwen3-base-adapters/runs/out/dora-standard-1e-4/merged-full.pt"),
     ),
 ]
+experiment_configs.extend(
+    dict(exp, name=f"{exp['name']}_max_norm", control=f"9603ad849360/{exp['name']}", evaluation_length=256)
+    for exp in default_experiments
+    if exp["arm"] == "ar"
+)
 JOB_CONFIG = dict(
     instance_type="a100.1gpu",
     queue_name="fusionbrainlab-job",

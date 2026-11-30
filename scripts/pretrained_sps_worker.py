@@ -15,6 +15,7 @@ from scripts.pretrained_sps_experiments import (
     COHORT,
     PREFLIGHT,
     ROOT,
+    SHARD_SIZE,
     TRAINING_ARGS,
     UPSTREAM_COMMIT,
     code_digest,
@@ -50,6 +51,53 @@ class TokenOnlyTrainer(ProgressiveCrammingTrainer):
             last_convergence,
             sample_id_counter + (self.args.offset_dataset_items or 0),
         )
+
+
+@torch.no_grad()
+def project_memory(memory, radius, decode_dtype):
+    # Bound both the optimizer parameter and the representation fed to the decoder.
+    x = memory.float()
+    norm = torch.linalg.vector_norm(x, dim=-1, keepdim=True)
+    projected = x * (radius / norm.clamp_min(torch.finfo(x.dtype).tiny)).clamp_max(1)
+    rounded = projected.to(memory.dtype).to(decode_dtype).float()
+    overflow = (torch.linalg.vector_norm(rounded, dim=-1, keepdim=True) > radius) | (
+        torch.linalg.vector_norm(projected.to(memory.dtype).float(), dim=-1, keepdim=True) > radius
+    )
+    # Leave one rounding unit of headroom only if rounding crosses the boundary.
+    margin = max(torch.finfo(decode_dtype).eps, torch.finfo(memory.dtype).eps)
+    memory.copy_(torch.where(overflow, projected * (1 - margin), projected))
+    return (norm > radius) | overflow
+
+
+class MaxNormTrainer(TokenOnlyTrainer):
+    def __init__(self, *args, controls, radius, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.controls = controls
+        self.radius = radius
+        self.projections = {}
+
+    def _setup_batch(self, batch, ctx, *, sample_id_counter=0):
+        result = super()._setup_batch(batch, ctx, sample_id_counter=sample_id_counter)
+        sid = sample_id_counter + self.args.offset_dataset_items
+        (memory,) = result.parametrization.parameters
+        with torch.no_grad():
+            memory.copy_(memory.new_tensor(self.controls[sid]["initialization_embedding"]))
+        self.active_sid = sid
+        self.projections[sid] = project_memory(memory, self.radius, ctx.model.dtype).long()
+        result.initialization_embeddings = result.parametrization.materialize().detach().clone().cpu()
+        return result
+
+    def _step_per_sample_optimizers(self, batch_ctx, state):
+        super()._step_per_sample_optimizers(batch_ctx, state)
+        (memory,) = batch_ctx.parametrization.parameters
+        self.projections[self.active_sid] += project_memory(memory, self.radius, self.model.dtype)
+
+
+@torch.no_grad()
+def fixed_length_accuracy(model, ids, memory):
+    x = torch.cat((memory, model.get_input_embeddings()(ids)), dim=1)
+    logits = model(inputs_embeds=x, attention_mask=torch.ones_like(x[:, :, 0], dtype=torch.long)).logits
+    return (logits[:, :-1].argmax(-1) == ids).float().mean().item()
 
 
 class PretrainedPredictTrainer(PredictEmbeddingTrainer, TokenOnlyTrainer):
@@ -181,6 +229,22 @@ def train_shard(exp, offset, count, output, *, smoke=False):
     args = MyTrainingArguments(**settings)
     cls = TokenOnlyTrainer if exp["arm"] == "ar" else PretrainedPredictTrainer
     extra = {} if exp["arm"] == "ar" else dict(bos_token_id=bos, predict_init="native")
+    if "control" in exp:
+        archive = ROOT / "runs" / exp["control"] / f"shard{offset // SHARD_SIZE:02d}"
+        baseline = read_json(archive / "single_sample_validation.json")
+        if baseline["data_manifest"] != data_manifest or baseline["experiment"]["revision"] != exp["revision"]:
+            raise ValueError("Control cohort or checkpoint mismatch")
+        controls = {
+            row["sample_id"]: row for row in select_rows(load_from_disk(str(archive / "progressive_prefixes")), "progr")
+        }
+        weights = model.get_input_embeddings().weight.detach()
+        token_ids = sorted(set(tokenizer.get_vocab().values()))
+        norms = torch.cat([weights[chunk].float().norm(dim=-1).cpu() for chunk in torch.tensor(token_ids).split(2048)])
+        radius = norms.max().item()
+        if not 0 < radius < float("inf"):
+            raise ValueError("Invalid vocabulary radius")
+        cls = MaxNormTrainer
+        extra = dict(controls=controls, radius=radius)
     trainer = cls(
         model=model,
         processing_class=tokenizer,
@@ -210,6 +274,22 @@ def train_shard(exp, offset, count, output, *, smoke=False):
             steps_taken=row["steps_taken"],
             stored_convergence=row["final_convergence"],
         )
+        if "control" in exp:
+            fixed_ids = torch.tensor(data[sid - offset]["input_ids"][: exp["evaluation_length"]], device=model.device)[None]
+            old = z.new_tensor(controls[sid]["embedding"])[None]
+            norm = z.float().norm().item()
+            if not norm <= radius:
+                raise ValueError("Reloaded memory exceeds the vocabulary radius")
+            report.update(
+                vocab_radius=radius,
+                max_norm_token_id=token_ids[int(norms.argmax())],
+                selected_norm=norm,
+                control_norm=old.float().norm().item(),
+                projections=int(trainer.projections[sid].item()),
+                fixed_tokens=fixed_ids.numel(),
+                fixed_accuracy=fixed_length_accuracy(model, fixed_ids, z),
+                control_fixed_accuracy=fixed_length_accuracy(model, fixed_ids, old),
+            )
         records.append(report)
     write_json(
         output / "single_sample_validation.json",

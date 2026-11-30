@@ -148,6 +148,8 @@ def test_registry_and_launcher_dry_are_side_effect_free(monkeypatch, capsys, tmp
     assert [exp["name"] for exp in experiment_configs if exp not in default_experiments] == [
         "qwen_ce_50k",
         "qwen_dora_standard_1e_4",
+        "qwen_ar_max_norm",
+        "smol_ar_max_norm",
     ]
     assert len(default_experiments) == 6 and COHORT // SHARD_SIZE == 8
     assert TRAINING_ARGS["per_device_train_batch_size"] == 1
@@ -364,3 +366,15 @@ def test_growing_repair_roundtrip_and_eos():
         certify_growing(model, tokenizer, initial, [1, 1])
     with pytest.raises(ValueError, match="after refinement"):
         certify_growing(model, tokenizer, initial, [0, 1])
+
+
+def test_max_norm_projection_bounds_parameter_and_decoder_input():
+    from scripts.pretrained_sps_worker import project_memory
+
+    x = torch.tensor([[0.0, 0.0], [0.2, 0.3], [3.1, 4.5]])
+    before = x.clone()
+    active = project_memory(x, 1.0, torch.bfloat16)
+    assert active.flatten().tolist() == [False, False, True]
+    torch.testing.assert_close(x[:2], before[:2], rtol=0, atol=0)
+    assert x[-1].norm() <= 1 and x[-1].bfloat16().float().norm() <= 1
+    torch.testing.assert_close(x[-1] / x[-1].norm(), before[-1] / before[-1].norm())
