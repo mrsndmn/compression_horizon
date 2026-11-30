@@ -101,6 +101,28 @@ For each frozen original AR model, we bounded the memory vector's $L_2$ norm by 
 
 Bounding the norm sharply reduced both the achieved teacher-forced horizon and the initial correct prefix in blind greedy decoding (\cref{tab:ar-max-norm}). To compare reconstruction at a common length, we also scored each selected vector on the first 256 native target tokens, supplying the true preceding tokens at every position, including positions beyond the selected horizon. Accuracy fell by about 55 percentage points in both families. The cap took effect during optimization on every text. All 48 constrained Qwen runs and 47 of 48 constrained SmolLM2 runs stopped at the per-stage update limit; the remaining run exhausted its total update budget. The comparison measures what progressive cramming achieved with these budgets. Whether a different optimizer could recover longer prefixes within the same radius remains open.
 
+\subsection{Answer selection with a bounded prompt vector}
+\label{app:norm-benchmarks}
+We sampled 256 validation items without replacement from each of HellaSwag and ARC-Challenge and used the same items for both original AR checkpoints. For each item we replaced the entire context or question with one memory vector. We fitted that vector to the prompt tokens alone using whole-prompt cross-entropy, Adam, and at most 512 updates. Free and capped fits shared the initialization and stopping rule. We selected the iterate with the most teacher-forced prompt tokens correct, breaking ties by lower loss. The radius was the vocabulary maximum from \cref{app:max-norm}. The benchmark fits use a fixed prompt length per item; the PG19 experiment grew the target length progressively.
+
+Each candidate followed the same beginning-of-sequence token and either the original prompt, its fitted vector, or an empty prompt. We scored every candidate token, including the first, and selected the option with the highest mean conditional log probability. All items contributed equally regardless of reconstruction quality. The empty-prompt arm measures how often the model can select the answer from the candidates alone.
+
+\begin{table*}[htbp]
+ \centering\small
+ \input{tables/ar_norm_benchmarks}
+ \caption{Multiple-choice accuracy (\%) over 256 items per row. Omitted retains only the beginning-of-sequence token before each candidate. The final column gives capped minus free in percentage points with a paired-item bootstrap 95\% interval.}
+ \label{tab:ar-norm-benchmarks}
+\end{table*}
+
+The cap reduced mean prompt reconstruction accuracy in all four comparisons (\cref{tab:ar-norm-diagnostics}). For answer accuracy, Qwen's point estimates decreased and SmolLM2's increased. Each paired interval includes zero (\cref{tab:ar-norm-benchmarks}). Both memory conditions scored below the intact prompt throughout. The capped condition also scored below the omitted-prompt condition in each row, by 0.4 to 5.1 percentage points. Thus these cohorts show no consistent downstream benefit from bounding the vector. The intervals still allow changes of several percentage points. On SmolLM2 HellaSwag, 21 of the 35 items that gained a correct answer had fewer prompt tokens reconstructed correctly under the cap. In a descriptive split at each cohort's median prompt length, Qwen ARC-Challenge showed the largest difference between length groups: capped minus free was $+2.3$ points on shorter questions and $-7.8$ on longer ones.
+
+\begin{table*}[htbp]
+ \centering\small
+ \input{tables/ar_norm_diagnostics}
+ \caption{Length is the mean prompt length in native tokens. Each reconstruction cell gives mean within-prompt token accuracy (\%) and the count of exactly reconstructed prompts out of 256. Norms are mean selected-vector $L_2$ norms for free and capped fits. Wins/losses count answers gained and lost under the cap on the same items.}
+ \label{tab:ar-norm-diagnostics}
+\end{table*}
+
 \section{Metrics, Pairing, and Arithmetic}
 \label{app:metrics}
 
