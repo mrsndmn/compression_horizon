@@ -232,7 +232,18 @@ def train_shard(exp, offset, count, output, *, smoke=False):
     if "control" in exp:
         archive = ROOT / "runs" / exp["control"] / f"shard{offset // SHARD_SIZE:02d}"
         baseline = read_json(archive / "single_sample_validation.json")
-        if baseline["data_manifest"] != data_manifest or baseline["experiment"]["revision"] != exp["revision"]:
+        control_exp = next(e for e in default_experiments if e["family"] == exp["family"] and e["arm"] == "ar")
+        expected_settings = dict(
+            TRAINING_ARGS, model_checkpoint=exp["source"], offset_dataset_items=offset, limit_dataset_items=SHARD_SIZE
+        )
+        if (
+            baseline["data_manifest"] != data_manifest
+            or any(
+                baseline["experiment"][k] != control_exp[k]
+                for k in ("name", "arm", "family", "source", "revision", "checkpoint")
+            )
+            or {k: v for k, v in baseline["settings"].items() if k not in {"output_dir", "logging_dir"}} != expected_settings
+        ):
             raise ValueError("Control cohort or checkpoint mismatch")
         controls = {
             row["sample_id"]: row for row in select_rows(load_from_disk(str(archive / "progressive_prefixes")), "progr")

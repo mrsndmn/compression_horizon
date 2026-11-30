@@ -223,12 +223,46 @@ def audit_experiment(exp, *, output_dir=None):
             ):
                 raise ValueError("Raw-stage prediction interface mismatch")
             grouped[stage["sample_id"]].append(stage)
+        if "control" in exp:
+            control_path = ROOT / "runs" / exp["control"] / path.name / "single_sample_validation.json"
+            control_report = read_json(control_path)
+            control_samples = {s["sample_id"]: s for s in control_report["samples"]}
+            if control_report["data_manifest"] != manifest or set(control_samples) != expected_ids:
+                raise ValueError("Control shard pairs do not match")
         for sample in samples:
             sid = sample["sample_id"]
             record = audit_sample(
                 grouped[sid], sample, data[sid]["input_ids"], expected, valid_length=sum(data[sid]["attention_mask"])
             )
             record["document_sha256"] = manifest["document_hashes"][sid]
+            if "control" in exp:
+                length = exp["evaluation_length"]
+                radius = sample["vocab_radius"]
+                if (
+                    sample["fixed_tokens"] != length
+                    or sum(data[sid]["attention_mask"][:length]) != length
+                    or not (math.isfinite(radius) and 0 < radius and 0 <= sample["selected_norm"] <= radius)
+                    or not (math.isfinite(sample["control_norm"]) and sample["control_norm"] >= 0)
+                    or not 0 <= sample["max_norm_token_id"] < config["vocab_size"]
+                    or type(sample["projections"]) is not int
+                    or not 0 <= sample["projections"] <= record["total_steps"] + 1
+                    or any(not 0 <= sample[k] <= 1 for k in ("fixed_accuracy", "control_fixed_accuracy"))
+                ):
+                    raise ValueError("Invalid paired norm or fixed-length measurement")
+                for key in (
+                    "fixed_tokens",
+                    "vocab_radius",
+                    "max_norm_token_id",
+                    "selected_norm",
+                    "control_norm",
+                    "projections",
+                    "fixed_accuracy",
+                    "control_fixed_accuracy",
+                ):
+                    record[key] = sample[key]
+                control = control_samples[sid]
+                record["control_horizon"] = control["horizon"]
+                record["control_greedy_initial_prefix"] = score_sample(control)["greedy_initial_prefix"]
             records.append(record)
         source_shards.append(
             dict(
@@ -270,6 +304,11 @@ def audit_experiment(exp, *, output_dir=None):
         analysis_source_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         analysis_source_commit=analysis_commit,
     )
+    if "control" in exp:
+        if len({(r["vocab_radius"], r["max_norm_token_id"]) for r in records}) != 1:
+            raise ValueError("Inconsistent vocabulary norm bound across shards")
+        for key in ("horizon", "greedy_initial_prefix", "fixed_accuracy"):
+            summary["mean_paired_delta_" + key] = statistics.mean(r[key] - r["control_" + key] for r in records)
     destination = Path(output_dir) if output_dir is not None else ROOT / "analysis" / fingerprint[:12] / exp["name"]
     write_json(destination / "summary.json", summary)
     with (destination / "per_sample.csv").open("w") as handle:
