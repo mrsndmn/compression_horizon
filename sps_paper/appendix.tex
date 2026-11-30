@@ -88,6 +88,19 @@ CPU checks cover cache restoration, dispatch and offline reconstruction, not a s
  \label{tab:pretrained-paired}
 \end{table*}
 
+\subsection{Bounding the ordinary memory embedding}
+\label{app:max-norm}
+For each frozen original AR model, we bounded the memory vector's $L_2$ norm by the largest input-embedding norm among token IDs in its tokenizer, including special tokens. This gave radii of 2.3505 for Qwen3 and 7.2208 for SmolLM2. We started from each archived run's initial vector and applied the bound at initialization and after each optimizer update. All 48 unconstrained selected vectors in each family exceeded their model's radius. The remaining optimization settings and target tokens were matched within each pair.
+
+\begin{table*}[htbp]
+ \centering\small
+ \input{tables/ar_max_norm}
+ \caption{Maximum vocabulary-norm ablation in the original AR models. Values are means over the same 48 texts per model. The final column reports capped minus free with a paired-text bootstrap 95\% interval. Accuracy differences are in percentage points.}
+ \label{tab:ar-max-norm}
+\end{table*}
+
+Bounding the norm sharply reduced both the achieved teacher-forced horizon and the initial correct prefix in blind greedy decoding (\cref{tab:ar-max-norm}). To compare reconstruction at a common length, we also scored each selected vector on the first 256 native target tokens, supplying the true preceding tokens at every position, including positions beyond the selected horizon. Accuracy fell by about 55 percentage points in both families. The cap took effect during optimization on every text. All 48 constrained Qwen runs and 47 of 48 constrained SmolLM2 runs stopped at the per-stage update limit; the remaining run exhausted its total update budget. The comparison measures what progressive cramming achieved with these budgets. Whether a different optimizer could recover longer prefixes within the same radius remains open.
+
 \section{Metrics, Pairing, and Arithmetic}
 \label{app:metrics}
 
