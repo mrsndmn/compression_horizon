@@ -1,4 +1,5 @@
 {
+  "source_repository": "https://github.com/mrsndmn/sps",
   "source_commit": "4ab5523767e39a9f7bd70e191738a6b2907034b8",
   "source_module": "src/experiments/paper_benchmarks.py",
   "artifact_directory": "paper-sps-scale-reproduction/benchmarks/base-v1",
