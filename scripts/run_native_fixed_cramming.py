@@ -91,7 +91,7 @@ for size, directory in (("s", "s"), ("m", "m"), ("xl", "xl-4x4")):
         ],
     )
 
-for billions, tokens in ((4, 4000579584), (8, 8001159168), (16, 16002318336)):
+for billions, tokens in ((4, 4000579584), (8, 8001159168), (12, 12001738752), (16, 16002318336)):
     suite = f"trajectory_s_{billions}b"
     checkpoint = FINAL_CHECKPOINTS / "repro_s_sps_w0_20b" / f"ckpt_tokens_{tokens}.pt"
     SUITES[suite] = (
