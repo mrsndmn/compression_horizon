@@ -132,6 +132,23 @@ def test_render_works_outside_repo_and_does_not_import_training(tmp_path):
     )
 
 
+def test_render_removes_stale_benchmark_table_for_historical_snapshot(tmp_path):
+    api = module()
+    evidence = ROOT / "sps_paper/data"
+    output = tmp_path / "output"
+    api.render(evidence, output)
+    table = output / "tables/final_sps_benchmarks.tex"
+    assert table.read_bytes() == (ROOT / "sps_paper/tables/final_sps_benchmarks.tex").read_bytes()
+
+    historical = tmp_path / "historical"
+    historical.mkdir()
+    for source in evidence.iterdir():
+        if source.name != "final_sps_benchmarks.json":
+            (historical / source.name).symlink_to(source)
+    api.render(historical, output)
+    assert not table.exists()
+
+
 def test_replay_plan_is_pinned_and_never_submits():
     api = module()
     plan = api.replay_plan(api.load_snapshot(ROOT / "sps_paper/data"))
