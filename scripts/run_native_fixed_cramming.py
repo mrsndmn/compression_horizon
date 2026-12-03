@@ -6,6 +6,7 @@ import math
 import statistics
 import subprocess
 import sys
+import time
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
@@ -64,6 +65,31 @@ SUITES = {
     "wide": (jobs.ROOT / "sps_wide_cramming_v1", wide_experiment_configs),
 }
 
+FINAL_CHECKPOINTS = jobs.SHARED_PROJECT.parent / "sps-artifacts/paper-sps-scale-reproduction/out"
+for size, directory in (("s", "s"), ("m", "m"), ("xl", "xl-4x4")):
+    suite = f"final20b_{size}"
+    checkpoint = FINAL_CHECKPOINTS / f"repro_{directory}_sps_w0_20b/ckpt_tokens_20000145408_final.pt"
+    SUITES[suite] = (
+        jobs.ROOT / suite,
+        [
+            dict(
+                wide_experiment_configs[0],
+                name=f"{suite}_{part}",
+                offset=offset,
+                count=count,
+                checkpoint=str(checkpoint),
+                checkpoint_init=True,
+            )
+            for part, offset, count in (
+                ("pilot", 0, 1),
+                ("shard00", 1, 11),
+                ("shard01", 12, 12),
+                ("shard02", 24, 12),
+                ("shard03", 36, 12),
+            )
+        ],
+    )
+
 
 @contextmanager
 def fixed_backend(*, wide_sum=False):
@@ -114,6 +140,8 @@ def read_baseline(exp, ids):
         raise ValueError("Historical control incomplete")
     report = json.loads((path / "single_sample_validation.json").read_text())
     samples = {s["sample_id"]: s for s in report["samples"]}
+    if exp.get("checkpoint_init"):
+        return samples, {}
     raw = load_from_disk(str(path / ("predict_prefixes" if exp["family"] == "sps" else "progressive_prefixes")))
     slim = raw.select_columns(["sample_id", "stage_index"])
     indexes = {r["sample_id"]: i for i, r in enumerate(slim) if r["sample_id"] in ids and r["stage_index"] == 0}
@@ -180,6 +208,9 @@ def train(exp, output, smoke=False):
     model = load_sps_checkpoint(exp["checkpoint"], torch_dtype=torch.bfloat16)
     if model.config.sps != is_sps:
         raise ValueError("Checkpoint family mismatch")
+    if exp.get("checkpoint_init"):
+        native = model.get_input_embeddings().weight[model.config.predict_token_id].detach().cpu().view(1, -1)
+        initial = dict.fromkeys(sample_ids, native)
     tokenizer = AutoTokenizer.from_pretrained(DEPENDENCIES / GPT2_REV, local_files_only=True)
     tokenizer.pad_token = tokenizer.eos_token
     tokenizer.padding_side = "right"
@@ -200,8 +231,17 @@ def train(exp, output, smoke=False):
     )
     wide_sum = exp.get("wide_sum", False)
     with fixed_backend(wide_sum=wide_sum):
+        torch.cuda.synchronize()
+        start = time.monotonic()
         path = trainer.train()
-        chosen = select_rows(load_from_disk(path), "progr")
+        torch.cuda.synchronize()
+        trained = time.monotonic()
+        stages = load_from_disk(path)
+        last_steps = {}
+        for stage in stages.select_columns(["sample_id", "steps_taken"]):
+            sid = stage["sample_id"]
+            last_steps[sid] = max(stage["steps_taken"], last_steps.get(sid, 0))
+        chosen = select_rows(stages, "progr")
         if sorted(r["sample_id"] for r in chosen) != list(sample_ids):
             raise ValueError("Incomplete or duplicate shard samples")
         records = []
@@ -237,6 +277,8 @@ def train(exp, output, smoke=False):
                 sample_id=sid,
                 horizon=horizon,
                 steps=row["steps_taken"],
+                total_steps=last_steps[sid],
+                reached_step_budget=last_steps[sid] >= settings["max_optimization_steps_per_sample"],
                 old_horizon=old[sid]["horizon"],
                 old_exact=old[sid]["greedy_exact"],
                 old_leading=leading_correct(old[sid]["target_ids"], old[sid]["generated_ids"]),
@@ -244,9 +286,13 @@ def train(exp, output, smoke=False):
             records.append(sample)
         if any(p.requires_grad or p.grad is not None for p in model.parameters()):
             raise RuntimeError("Expected frozen checkpoints")
+    torch.cuda.synchronize()
     jobs.write_json(
         output / "validation.json",
         dict(
+            training_seconds=trained - start,
+            validation_seconds=time.monotonic() - trained,
+            peak_gpu_allocated_bytes=torch.cuda.max_memory_allocated(),
             config=exp,
             training_args=settings,
             source_commit=source_commit(),
@@ -298,14 +344,17 @@ def summarize(root=ROOT, configs=experiment_configs):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--phase", choices=["submit", "dry", "probe", "smoke", "summary"], required=True)
-    parser.add_argument("--experiment", choices=[e["name"] for e in experiment_configs])
+    parser.add_argument("--experiment", help="select a single experiment within the suite")
     parser.add_argument("--smoke-output", type=Path)
     parser.add_argument("--suite", choices=SUITES, default="original")
     opts = parser.parse_args()
     root, configs = SUITES[opts.suite]
     if opts.phase in ("submit", "dry"):
         commit = source_commit()
-        for exp in configs:
+        selected = [e for e in configs if opts.experiment is None or opts.experiment == e["name"]]
+        if not selected:
+            parser.error("Unknown experiment in selected suite")
+        for exp in selected:
             jobs.OUTPUT = root / exp["name"]
             record = jobs.OUTPUT / "job.json"
             if opts.phase == "submit" and record.exists():
