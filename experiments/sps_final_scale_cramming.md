@@ -6,19 +6,20 @@ At the same pretraining token count and cramming step budget, larger SPS models 
 
 ## Setup
 
-Extend the wide-sum SPS protocol in `scripts.run_native_fixed_cramming.train`. Register the final checkpoints in the training script before submission. Pair texts by token IDs across models. Validate initialization against the prediction embedding of the checkpoint under test. The existing historical-vector equality check assumes the original checkpoint.
-
-Time one full-budget text per model through optimization, serialization and blind replay. Use the same text across pilots. Retain successful pilot results in the main cohort and measure peak GPU memory before distributing the remaining texts.
+The experiment registry and training function are in `scripts.run_native_fixed_cramming.train`. All models used the same tokenized texts and each checkpoint's native prediction embedding. The full-budget pilot for each model counts toward its cohort.
 
 ## Results
 
-On the shared pilot text, S, M and XL recovered 212, 263 and 282 tokens respectively. Each serialized vector reproduced the full selected prefix with teacher forcing and both blind decoders. All three runs reached the total step budget. The full paired cohort is pending.
+Across the same 48 texts, mean recovered prefixes were 205.79 tokens for S, 251.60 for M and 278.27 for XL. M exceeded S on every text. XL exceeded M on 45, tied on two and recovered five fewer tokens on one. Every selected prefix replayed exactly under teacher forcing and blind decoding with and without the KV cache.
+
+Training and validation took 44.82 A100-hours for the main wave and 45.79 including the pilots. From the first main submission to the last saved completion, 6 h 35 min elapsed.
 
 ## Conclusions
 
-Compare paired teacher-forced horizons and exact prefix recovery with blind cached decoding. Report stopping reasons and the fraction that reached the optimizer budget alongside the horizons.
+Larger checkpoints achieved longer mean horizons under the common optimizer budget. All 144 measurements exhausted that budget, so the capacity ceiling remains open. Embedding width increased along with model size.
 
 ## Changelog
 
 - 2026-12-03. Plan the final-checkpoint comparison and identify the initialization check to adapt before launch.
 - 2026-12-03. Verified the three pilots and submitted the remaining paired texts to MLSpace.
+- 2026-12-03. Audited the complete paired cohort, blind replay, stop reasons and runtime.
