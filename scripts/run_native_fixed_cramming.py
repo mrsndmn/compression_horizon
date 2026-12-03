@@ -91,6 +91,22 @@ for size, directory in (("s", "s"), ("m", "m"), ("xl", "xl-4x4")):
         ],
     )
 
+for billions, tokens in ((4, 4000579584), (8, 8001159168), (16, 16002318336)):
+    suite = f"trajectory_s_{billions}b"
+    checkpoint = FINAL_CHECKPOINTS / "repro_s_sps_w0_20b" / f"ckpt_tokens_{tokens}.pt"
+    SUITES[suite] = (
+        jobs.ROOT / suite,
+        [
+            dict(
+                exp,
+                name=f"{suite}_{exp['name']}",
+                checkpoint=str(checkpoint),
+                checkpoint_init=True,
+            )
+            for exp in wide_experiment_configs
+        ],
+    )
+
 
 @contextmanager
 def fixed_backend(*, wide_sum=False):
