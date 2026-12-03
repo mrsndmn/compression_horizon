@@ -12,7 +12,7 @@ Time one full-budget text per model through optimization, serialization and blin
 
 ## Results
 
-Pending.
+On the shared pilot text, S, M and XL recovered 212, 263 and 282 tokens respectively. Each serialized vector reproduced the full selected prefix with teacher forcing and both blind decoders. All three runs reached the total step budget. The full paired cohort is pending.
 
 ## Conclusions
 
@@ -21,3 +21,4 @@ Compare paired teacher-forced horizons and exact prefix recovery with blind cach
 ## Changelog
 
 - 2026-12-03. Plan the final-checkpoint comparison and identify the initialization check to adapt before launch.
+- 2026-12-03. Verified the three pilots and submitted the remaining paired texts to MLSpace.
