@@ -241,6 +241,12 @@ XL gained a further 26.67 tokens on average over M. It recovered longer prefixes
 All 144 optimizations exhausted the 10,000-update budget. These lengths therefore measure reconstruction at a fixed update budget.
 The trainable vector widened from 768 to 1,024 to 1,600 scalars as the models grew deeper, leaving the individual contributions of width and depth unresolved.
 
+\paragraph{Pretraining trajectory at fixed width.}
+We also tracked the 131M model along a single pretraining run, keeping the prediction vector at 768 scalars and fitting it anew for each text and checkpoint.
+At approximately 4, 8, 12, 16, and 20 billion pretraining tokens, the mean recovered lengths on the same texts were 190.13, 194.08, 196.73, 198.94, and 205.79 tokens, respectively. The last point reuses the final S measurement above.
+The mean increased at each interval, although individual texts sometimes regressed. From the first to the final snapshot, 46 texts gained tokens, one tied, and one lost tokens, for a mean paired gain of 15.67.
+All 240 fits reached the total update budget, and every selected prefix decoded exactly from its saved vector with and without the KV cache.
+
 \section{Objectives and Optimization Limits}
 \label{sec:controls}
 

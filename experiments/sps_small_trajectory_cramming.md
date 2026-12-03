@@ -10,12 +10,13 @@ Use the trajectory suites in `scripts.run_native_fixed_cramming.train` and compa
 
 ## Results
 
-Pending.
+Mean recovered lengths at 4B, 8B, 12B, 16B and 20B were 190.13, 194.08, 196.73, 198.94 and 205.79 tokens. Every selected prefix replayed exactly under teacher forcing and blind decoding with and without the KV cache.
 
 ## Conclusions
 
-Compare paired horizons, blind prefix recovery and stopping reasons across snapshots.
+On this trajectory, the mean increased at every measured interval. Comparing the endpoints, 46 texts improved, one tied and one declined. All measurements reached the total optimizer budget.
 
 ## Changelog
 
 - 2026-12-03. Register the intermediate snapshots for comparison with the completed small-model cohort.
+- 2026-12-03. Audited the five paired cohorts and added the trajectory to the paper.
