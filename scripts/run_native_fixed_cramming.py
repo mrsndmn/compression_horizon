@@ -7,6 +7,7 @@ import statistics
 import subprocess
 import sys
 import time
+from collections import Counter, defaultdict
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
@@ -303,15 +304,41 @@ def train(exp, output, smoke=False):
     (output / "completed").touch()
 
 
+def final_stop_reasons(path, report):
+    from scripts.analyze_pretrained_sps import stopping_reason
+
+    settings = report["training_args"]
+    targets = load_from_disk(settings["tokenized_dataset_path"])
+    stages = load_from_disk(str(path / "predict_prefixes"))
+    grouped = defaultdict(list)
+    for row in stages.select_columns(
+        ["sample_id", "stage_index", "num_input_tokens", "final_convergence", "convergence_threshold", "steps_taken"]
+    ):
+        grouped[row["sample_id"]].append(row)
+    reasons = {}
+    for sample in report["samples"]:
+        sid = sample["sample_id"]
+        rows = sorted(grouped[sid], key=lambda row: row["stage_index"])
+        last = rows[-1]
+        delta = last["steps_taken"] - (rows[-2]["steps_taken"] if len(rows) > 1 else 0)
+        length = min(sum(targets[sid]["attention_mask"]), settings["max_sequence_length"])
+        reasons[sid] = stopping_reason(last, delta, settings, length)
+    return reasons
+
+
 def summarize(root=ROOT, configs=experiment_configs):
     for family in dict.fromkeys(exp["family"] for exp in configs):
         rows = []
+        reasons = {}
         for exp in configs:
             if exp["family"] == family:
                 p = root / exp["name"]
                 if not (p / "completed").exists():
                     raise RuntimeError(f"Incomplete shard: {p}")
-                rows.extend(json.loads((p / "validation.json").read_text())["samples"])
+                report = json.loads((p / "validation.json").read_text())
+                rows.extend(report["samples"])
+                if exp.get("checkpoint_init"):
+                    reasons.update(final_stop_reasons(p, report))
         if sorted(s["sample_id"] for s in rows) != list(range(48)):
             raise ValueError("Incomplete panel")
         summary = dict(
@@ -326,6 +353,11 @@ def summarize(root=ROOT, configs=experiment_configs):
             new_leading=statistics.mean(leading_correct(r["target_ids"], r["generated_ids"]) for r in rows),
             old_leading=statistics.mean(r["old_leading"] for r in rows),
         )
+        if reasons:
+            counts = Counter(reasons.values())
+            summary.update(
+                stop_reason_by_sample=reasons, stop_counts=counts, total_budget_fraction=counts["total_budget"] / len(rows)
+            )
         if "replay" in rows[0]:
             summary.update(
                 teacher_exact=sum(r["teacher_replay_correct_tokens"] == len(r["target_ids"]) for r in rows),

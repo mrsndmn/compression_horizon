@@ -58,6 +58,22 @@ def canonical(value):
     return value
 
 
+def stopping_reason(terminal, terminal_delta, settings, valid_length):
+    if terminal["steps_taken"] == settings["max_optimization_steps_per_sample"]:
+        stop = "total_budget"
+    elif terminal_delta == settings["max_optimization_steps_per_token"]:
+        # The trainer remeasures after the last update without updating its
+        # convergence state. Even a successful final measurement stops here.
+        stop = "stage_budget"
+    elif terminal["final_convergence"] < terminal["convergence_threshold"]:
+        raise ValueError("Failed terminal stage did not consume its stage budget")
+    elif terminal["num_input_tokens"] == valid_length:
+        stop = "sequence_cap" if valid_length == settings["max_sequence_length"] else "document_end"
+    else:
+        raise ValueError("Unexplained terminal stage")
+    return stop
+
+
 def audit_sample(stages, sample, target_ids, settings, *, valid_length):
     """Pure audit of one sample; no model, tokenizer or GPU is needed."""
     if not stages:
@@ -121,18 +137,7 @@ def audit_sample(stages, sample, target_ids, settings, *, valid_length):
         raise ValueError("A converged selected vector does not replay exactly")
     terminal = stages[-1]
     terminal_delta = terminal["steps_taken"] - (stages[-2]["steps_taken"] if len(stages) > 1 else 0)
-    if terminal["steps_taken"] == settings["max_optimization_steps_per_sample"]:
-        stop = "total_budget"
-    elif terminal_delta == settings["max_optimization_steps_per_token"]:
-        # The trainer remeasures after the last update without updating its
-        # convergence state. Even a successful final measurement stops here.
-        stop = "stage_budget"
-    elif terminal["final_convergence"] < terminal["convergence_threshold"]:
-        raise ValueError("Failed terminal stage did not consume its stage budget")
-    elif terminal["num_input_tokens"] == valid_length:
-        stop = "sequence_cap" if valid_length == settings["max_sequence_length"] else "document_end"
-    else:
-        raise ValueError("Unexplained terminal stage")
+    stop = stopping_reason(terminal, terminal_delta, settings, valid_length)
     return dict(
         sample_id=sample["sample_id"],
         **scores,
