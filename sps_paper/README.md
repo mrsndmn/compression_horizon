@@ -192,3 +192,8 @@ The numerical stability appendix uses `data/numerics.json`. Run
 `python sps_paper/numerics.py` to render the Qwen tables offline, or pass
 `--export-from artifacts/analysis` to refresh the snapshot from the length
 sweep and fixed-attention probe.
+
+The native SPS size comparison uses `data/final_sps_scale.csv`. Rows with the
+same sample ID refer to the same text across S, M and XL. The horizon is the
+length of the deepest converged prefix. Each replay field is measured after
+reloading that prefix's saved vector.

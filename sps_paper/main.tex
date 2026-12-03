@@ -45,6 +45,7 @@ Cross-entropy also benefits, from 19.42 to 64.17 tokens, and random initializati
 The vector is reused at every prediction position, so equal parameter count does not equate the conditioning interfaces.
 An extended-budget control that preserves the original learning-rate trajectory reaches 133.85 tokens and stops on a local stage limit in every text; stretching the schedule instead reaches 79.42.
 Older ordinary-memory interventions reveal context-mediated and direct prediction routes, while local rescues demonstrate that some failed prefixes remain feasible.
+At 20 billion pretraining tokens, native SPS models with 131M, 380M, and 1.7B parameters recover means of 205.79, 251.60, and 278.27 tokens, respectively, under a common update budget. All selected prefixes decode exactly.
 An additional pretrained-model study finds longer shared-prediction teacher-forced prefixes than original AR in SmolLM2-1.7B, but shorter ones in Qwen3-1.7B-Base. A later Qwen SPS-CE checkpoint recovers shorter teacher-forced prefixes and longer initial correct greedy prefixes than its earlier counterpart.
 These findings establish a large conditioning-site effect in one checkpoint, while leaving architecture attribution, a global capacity ceiling, and guaranteed exact free generation unresolved.
 \end{abstract}
@@ -222,6 +223,23 @@ Ordinary memory supplies one causal position's outgoing layerwise keys and value
 Shared prediction instead supplies the initial residual state of each readout position while ordinary states remain independent of that vector conditional on the token history.
 The same vector can yield different tokens because position and reconstructed history differ.
 Equal scalar count therefore controls the number of learned parameters, but not intervention sites, attention computation, or forward cost.
+
+\subsection{Shared prediction across native SPS model sizes}
+\label{sec:native-size}
+
+We repeated shared-prediction cramming on the same 48 texts using the final zero-window SPS checkpoints after 20,000,145,408 pretraining tokens.
+For each text, we initialized one trainable vector from the frozen checkpoint's prediction embedding and optimized it under the strict margin objective.
+Training and decoding used the same FP64 softmax row sum as the matched replay in \cref{tab:numerics-native-replay}.
+After optimization, we reloaded the vector from the deepest converged stage and decoded from BOS with no target tokens supplied.
+
+The mean recovered prefix was 205.79 tokens for S (131M parameters), 251.60 for M (380M), and 278.27 for XL (1.7B).
+The corresponding medians were 202.5, 244.5, and 274 tokens.
+All 48 prefixes per model replayed exactly under teacher forcing and blind greedy decoding, both with and without a KV cache.
+
+M recovered a longer prefix than S on every text, gaining 45.81 tokens on average.
+XL gained a further 26.67 tokens on average over M. It recovered longer prefixes on 45 texts, tied on two, and recovered five fewer tokens on one.
+All 144 optimizations exhausted the 10,000-update budget. These lengths therefore measure reconstruction at a fixed update budget.
+The trainable vector widened from 768 to 1,024 to 1,600 scalars as the models grew deeper, leaving the individual contributions of width and depth unresolved.
 
 \section{Objectives and Optimization Limits}
 \label{sec:controls}
@@ -444,7 +462,7 @@ Successful rescues would establish feasibility for particular prefixes; unsucces
 \section{Conclusion}
 
 One shared prediction-input vector raises the SPS checkpoint's original-budget mean exact teacher-forced reconstruction from 31.52 to 132.10 tokens while retaining 768 learned scalars per text.
-The effect persists under CE and with random initialization.
+The effect persists under CE and with random initialization. Across three native SPS sizes at a common pretraining token count, mean exact greedy reconstruction also increased with model size and prediction-vector width.
 Objective and schedule controls show that achieved horizons also depend materially on optimization, and older same-dimension rescues demonstrate that failure need not imply infeasibility.
 The supported claim is a large improvement in a particular conditioning protocol, with free-generation reliability and architecture-level capacity left open.
 
