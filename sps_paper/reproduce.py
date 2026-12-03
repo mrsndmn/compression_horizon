@@ -695,6 +695,18 @@ def render(data_root=HERE / "data", output_root=HERE):
     runs = metrics["runs"]
     table_root, figure_root = output / "tables", output / "figures"
     figure_root.mkdir(parents=True, exist_ok=True)
+    # The native language benchmarks are a separate, later evidence snapshot.
+    benchmark_file = Path(data_root) / "final_sps_benchmarks.json"
+    if benchmark_file.is_file():
+        checkpoints = json_read(benchmark_file)["models"]
+        rows = []
+        for key, label in (("s", "S (131M)"), ("m", "M (380M)"), ("xl-4x4", "XL (1.7B)")):
+            tasks = checkpoints[key]["tasks"]
+            scores = [tasks[t] for t in ("arc_easy", "hellaswag", "lambada_openai", "mmlu", "gsm8k")]
+            rows.append([label, *(f"{100 * item['correct'] / item['count']:.2f}" for item in scores)])
+        _table(
+            table_root / "final_sps_benchmarks.tex", ["Checkpoint", "ARC-Easy", "HellaSwag", "LAMBADA", "MMLU", "GSM8K"], rows
+        )
     main = [
         ("Standard / memory", "CE / argmax", "standard_ce_raw"),
         ("Standard / memory", "Hinge / margin", "standard_hinge_strict"),

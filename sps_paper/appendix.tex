@@ -29,6 +29,18 @@ The native model's interleaving, shared rotary positions, visibility rule, and o
 The scalar objectives are implemented in \path{src/compression_horizon/train/loss.py}.
 No paper-rendering command launches training.
 
+\paragraph{Native SPS checkpoint evaluation.}
+We used the full ARC-Easy test set (2,376 questions) and HellaSwag validation set (10,042 items). In both zero-shot tasks, we selected the choice with the largest continuation log probability divided by its length in characters. For LAMBADA OpenAI (5,153 test passages, zero-shot), the final word counted as correct when every reference token had maximum conditional probability, including ties.
+
+For MMLU, we supplied the five development examples for each subject and selected the most probable next-token label among A, B, C, and D. Accuracy weights each of the 14,042 test questions equally across 57 subjects. For GSM8K, the first five training examples preceded each of the 1,319 test questions. We decoded greedily for up to 256 new tokens. The final nonempty line had to contain \texttt{\#\#\#\#} followed by a number equal to the reference. Unparseable answers counted as errors. S, M, and XL produced parseable answers on 744, 176, and 8 questions, respectively. All five evaluations used BF16 inference with the paper SPS architecture in vLLM. The per-model counts, job identifiers, and artifact hashes are in \path{data/final_sps_benchmarks.json}.
+
+\begin{table*}[htbp]
+ \centering\small
+ \input{tables/final_sps_benchmarks}
+ \caption{Accuracy (\%) of the final zero-window SPS base checkpoints after 20 billion pretraining tokens. ARC-Easy and HellaSwag use length-normalized choice scores. GSM8K uses strict numeric exact match.}
+ \label{tab:native-sps-benchmarks}
+\end{table*}
+
 \paragraph{Historical snapshots.}
 The original shared-prediction runs were submitted from
 \sourcecommit{9d20b38a8ab842e2dcb97df21cff373c8b99f54a}.

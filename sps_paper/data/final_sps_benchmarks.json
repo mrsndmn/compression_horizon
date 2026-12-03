@@ -1,0 +1,110 @@
+{
+  "source_commit": "4ab5523767e39a9f7bd70e191738a6b2907034b8",
+  "source_module": "src/experiments/paper_benchmarks.py",
+  "artifact_directory": "paper-sps-scale-reproduction/benchmarks/base-v1",
+  "models": {
+    "s": {
+      "job": "lm-mpi-job-619ebdd5-ac2c-4517-896c-0a1af6196bb2",
+      "weights_sha256": "153d50a5a2eb7cd17463cdd32685c18c745c5f83c4c2fcdbeb63029c9fee6713",
+      "protocol_sha256": "4e71f4da37293eaae20bcc270bc0bdb47704958904eaaa3adf52f3f2c8c1f1f1",
+      "summary_sha256": "df5b163303c4c5a87553dafd78edcebeb3d030f256e98bfc647f6a6adc3e1bf2",
+      "tasks": {
+        "arc_easy": {
+          "metric": "acc_norm",
+          "correct": 1196,
+          "count": 2376
+        },
+        "hellaswag": {
+          "metric": "acc_norm",
+          "correct": 3667,
+          "count": 10042
+        },
+        "lambada_openai": {
+          "metric": "acc",
+          "correct": 1659,
+          "count": 5153
+        },
+        "mmlu": {
+          "metric": "acc",
+          "correct": 3553,
+          "count": 14042
+        },
+        "gsm8k": {
+          "metric": "exact_match_strict",
+          "correct": 13,
+          "count": 1319,
+          "parseable": 744
+        }
+      }
+    },
+    "m": {
+      "job": "lm-mpi-job-d399bcfa-8931-4d1f-ba3b-d773a36e33e5",
+      "weights_sha256": "d4078b77bd6f13c99d157b1b8d4baab4f394139cbc04a8770823a6b0e48f4d0a",
+      "protocol_sha256": "aae579f5ef4b57755b129ac8a1c9b91db9bb3acf04b3d797999a6b81063737c0",
+      "summary_sha256": "8b6c6a5484f54494c5e822c23aa1129839f0f9cfa7c0d7f285497fb486bd62e5",
+      "tasks": {
+        "arc_easy": {
+          "metric": "acc_norm",
+          "correct": 1429,
+          "count": 2376
+        },
+        "hellaswag": {
+          "metric": "acc_norm",
+          "correct": 4556,
+          "count": 10042
+        },
+        "lambada_openai": {
+          "metric": "acc",
+          "correct": 2070,
+          "count": 5153
+        },
+        "mmlu": {
+          "metric": "acc",
+          "correct": 3597,
+          "count": 14042
+        },
+        "gsm8k": {
+          "metric": "exact_match_strict",
+          "correct": 3,
+          "count": 1319,
+          "parseable": 176
+        }
+      }
+    },
+    "xl-4x4": {
+      "job": "lm-mpi-job-208d4295-7743-460d-babe-85d0a7141637",
+      "weights_sha256": "b293432be8a096e999773dba1e783dd57011fdc3817f4ed58c2316c4c314db43",
+      "protocol_sha256": "01e30301508923b2b0e9e7bc46ddd5b791a48e4d94e81a3443d596cbdcb46bba",
+      "summary_sha256": "af7f9cbb249f03acc236e528aa32a1255f90ae14a037121e354721d9fa1a6fd5",
+      "tasks": {
+        "arc_easy": {
+          "metric": "acc_norm",
+          "correct": 1556,
+          "count": 2376
+        },
+        "hellaswag": {
+          "metric": "acc_norm",
+          "correct": 5621,
+          "count": 10042
+        },
+        "lambada_openai": {
+          "metric": "acc",
+          "correct": 2343,
+          "count": 5153
+        },
+        "mmlu": {
+          "metric": "acc",
+          "correct": 3629,
+          "count": 14042
+        },
+        "gsm8k": {
+          "metric": "exact_match_strict",
+          "correct": 0,
+          "count": 1319,
+          "parseable": 8
+        }
+      }
+    }
+  },
+  "vllm_commit": "94f7e11b17c2290beb00d8d97600dce9487f7d61"
+}
