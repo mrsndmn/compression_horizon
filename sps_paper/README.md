@@ -198,4 +198,4 @@ same sample ID refer to the same text across S, M and XL. The horizon is the
 length of the deepest converged prefix. Each replay field is measured after
 reloading that prefix's saved vector.
 
-The fixed-width pretraining comparison uses `data/small_sps_trajectory.csv`. Match rows by sample ID across checkpoints. The 20B rows reuse the S measurements in `data/final_sps_scale.csv`.
+The fixed-width pretraining comparison uses `data/native_sps_trajectory.csv`, one row per text, model size (S, M, XL) and checkpoint. Match rows by sample ID across checkpoints. The 20B rows reuse the measurements in `data/final_sps_scale.csv`. Refresh it from the completed trajectory shards with `python sps_paper/reproduce.py export-trajectory --artifacts-root artifacts/sps_cramming`; `render` turns it into `tables/pretraining_trajectory.tex`.

@@ -149,6 +149,21 @@ def test_render_removes_stale_benchmark_table_for_historical_snapshot(tmp_path):
     assert not table.exists()
 
 
+def test_render_pretraining_trajectory_table_matches_committed_evidence(tmp_path):
+    api = module()
+    output = tmp_path / "output"
+    api.render(ROOT / "sps_paper/data", output)
+    table = output / "tables/pretraining_trajectory.tex"
+    assert table.read_bytes() == (ROOT / "sps_paper/tables/pretraining_trajectory.tex").read_bytes()
+    lines = table.read_text().splitlines()
+    assert [line.split(" & ")[0] for line in lines[5:10]] == ["4B", "8B", "12B", "16B", "20B"]
+    assert lines[5].endswith("190.13 & 229.92 & 233.08 \\\\")
+
+    rows, horizons = api.load_trajectory(ROOT / "sps_paper/data")
+    assert len(rows) == 720 and set(horizons) == {4, 8, 12, 16, 20}
+    assert all(sorted(i for size, i in horizons[b] if size == "xl") == list(range(48)) for b in horizons)
+
+
 def test_replay_plan_is_pinned_and_never_submits():
     api = module()
     plan = api.replay_plan(api.load_snapshot(ROOT / "sps_paper/data"))

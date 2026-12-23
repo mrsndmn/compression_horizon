@@ -41,6 +41,13 @@ For MMLU, we supplied the five development examples for each subject and selecte
  \label{tab:native-sps-benchmarks}
 \end{table*}
 
+\begin{table}[htbp]
+ \centering\small
+ \input{tables/pretraining_trajectory}
+ \caption{Mean teacher-forced recovered prefix length (tokens) along each model's pretraining run at fixed prediction-vector width, with the vector width in parentheses. Each cell averages the same 48 texts. The 20B rows reuse the final-checkpoint measurements of \cref{sec:native-size}. Per-text values and stopping reasons are in \path{data/native_sps_trajectory.csv}.}
+ \label{tab:pretraining-trajectory}
+\end{table}
+
 \paragraph{Historical snapshots.}
 The original shared-prediction runs were submitted from
 \sourcecommit{9d20b38a8ab842e2dcb97df21cff373c8b99f54a}.
