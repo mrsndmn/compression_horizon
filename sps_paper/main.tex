@@ -248,10 +248,10 @@ We also evaluated the frozen models on ordinary text prompts using their pretrai
 We tracked each model size along its own pretraining run, keeping the prediction vector at its final width and fitting it anew for each text and checkpoint (\cref{tab:pretraining-trajectory}).
 At approximately 4, 8, 12, 16, and 20 billion pretraining tokens, the mean recovered lengths on the same texts were 190.13, 194.08, 196.73, 198.94, and 205.79 tokens for the 131M model; 229.92, 231.73, 233.44, 234.13, and 251.60 for the 380M model; and 233.08, 238.15, 249.25, 248.75, and 278.27 for the 1.7B model. The last point of each series reuses the final-checkpoint measurement above.
 Every mean increased from the first to the last snapshot, but only the 131M model increased at every measured interval.
-The 380M model changed little between 4 and 16 billion tokens, with mean paired gains of 1.81, 1.71, and 0.69 and more texts losing than gaining tokens at each interval, before gaining 17.48 on the final interval.
+The 380M model changed little between 4 and 16 billion tokens, with mean paired gains of 1.81, 1.71, and 0.69 and nearly balanced gains and losses across texts (25 versus 22, 24 versus 23, and 21 versus 24 texts), before gaining 17.48 on the final interval.
 The 1.7B model gained 11.10 between 8 and 12 billion tokens and then lost 0.50 between 12 and 16 billion.
 From the first to the final snapshot, the mean paired gains were 15.67 tokens for the 131M model (46 texts gained, one tied, one lost), 21.69 for the 380M model (43, one, four), and 45.19 for the 1.7B model (47, none, one).
-The 380M model recovered a longer prefix than the 131M model on every text at every intermediate snapshot, by 35.19 to 39.79 tokens on average. The 1.7B model exceeded the 380M model on 26 to 45 texts depending on the snapshot, by 3.17 to 15.81 tokens on average.
+The 380M model recovered a longer prefix than the 131M model on every text at every intermediate snapshot, by 35.19 to 39.79 tokens on average. At intermediate snapshots the 1.7B model exceeded the 380M model on 26 to 43 texts, by 3.17 to 15.81 tokens on average.
 Of the 576 intermediate fits, 573 reached the total update budget and three 1.7B fits stopped at the per-stage limit. Every selected prefix decoded exactly from its saved vector under teacher forcing and blind greedy decoding, with and without the KV cache.
 
 \section{Objectives and Optimization Limits}
